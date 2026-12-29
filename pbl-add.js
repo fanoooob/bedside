@@ -81,7 +81,7 @@
   function preview(list) {
     pending = list;
     const bad = list.filter(c => problems(c).length).length;
-    $('#pblPreview').innerHTML = list.map(c => `<details class="border rounded-xl p-2"><summary>${problems(c).length ? '⚠️' : '✅'} ${escapePbl(c.title || 'بدون عنوان')} (${c.questions.length} سؤال)${problems(c).length ? ' — ناقص: ' + problems(c).join('، ') : ''}</summary>
+    $('#pblPreview').innerHTML = (list.some(c => !c.volume) ? '<div class="border-2 border-amber-400 rounded-xl p-2"><b>بعض الحالات بلا تخصص. اكتبه مرة واحدة:</b><div class="flex gap-2 mt-1"><input id="pblAllVol" list="pblVolList" class="flex-1 border rounded-lg p-2" placeholder="مثال: Cardiology"><button data-act="allvol" class="px-4 rounded-lg bedside-grad-btn font-black">تطبيق</button></div></div>' : '') + list.map(c => `<details class="border rounded-xl p-2"><summary>${problems(c).length ? '⚠️' : '✅'} ${escapePbl(c.title || 'بدون عنوان')} (${c.questions.length} سؤال)${problems(c).length ? ' — ناقص: ' + problems(c).join('، ') : ''}</summary>
       <div class="whitespace-pre-wrap mt-2" dir="auto">${escapePbl([c.history, c.exam, c.labs, ...c.questions.map((q, i) => `س: ${q}\nج: ${c.answers[i] || ''}`)].filter(Boolean).join('\n\n'))}</div></details>`).join('')
       + (list.length > bad ? `<button data-act="publish" class="w-full py-3 rounded-xl bg-slate-900 text-white font-black">حفظ ${list.length - bad} حالة</button>` : '<div>لا توجد حالات مكتملة للحفظ.</div>');
   }
@@ -107,6 +107,10 @@
     if (b.dataset.act === 'close') d.close();
     if (b.dataset.act === 'text') preview(fromText($('#pblText').value));
     if (b.dataset.act === 'more') addQa();
+    if (b.dataset.act === 'allvol') {
+      const v = volume($('#pblAllVol').value);
+      if (v) preview(pending.map(c => ({ ...c, volume: c.volume || v })));
+    }
     if (b.dataset.act === 'form') {
       const row = {};
       d.querySelectorAll('[data-f]').forEach(i => row[i.dataset.f] = i.value);

@@ -5973,7 +5973,9 @@
 
     function saveStaffAccounts() {
       safeSet(STAFF_KEY, staffAccounts);
-      if (getFbUrl()) fbRequest('staff', 'PUT', staffAccounts).catch(() => {});
+      if (!getFbUrl()) return;
+      const warn = () => showToast('لم يُحفظ المشرف في السحابة، ولن يستطيع الدخول من جهاز آخر', 'alert-circle');
+      fbRequest('staff', 'PUT', staffAccounts).then(r => { if (r && r.error) warn(); }).catch(warn);
     }
 
     function renderStaffTable() {
@@ -7568,6 +7570,14 @@ Explanation: علامة الـ AFib هي غياب الـ P wave مع إيقاع 
         const pw = document.getElementById('teacherPwInput').value;
         const err = document.getElementById('teacherLoginError');
         const h = await sha256Hex(pw);
+        let cloudFailed = false;
+        if (getFbUrl()) {
+          try {
+            const remote = await fbRequest('staff', 'GET');
+            if (remote && remote.error) cloudFailed = true;
+            else if (Array.isArray(remote) && remote.filter(Boolean).length) { staffAccounts = remote.filter(Boolean); safeSet(STAFF_KEY, staffAccounts); }
+          } catch (ex) { cloudFailed = true; }
+        }
         const matched = staffAccounts.find(u => u.username.toLowerCase() === uname && (u.pwHash === h || u.pwHash === pw));
         if (matched && matched.active === false) {
           err.textContent = 'تم تعطيل هذا الحساب من قِبل الأدمن.';
@@ -7591,7 +7601,7 @@ Explanation: علامة الـ AFib هي غياب الـ P wave مع إيقاع 
           switchView('library');
           showToast(`مرحباً يا ${matched.name} 🎉`);
         } else {
-          err.textContent = 'اسم المستخدم أو كلمة السر غير صحيحة.';
+          err.textContent = cloudFailed ? 'تعذر تحميل حسابات المشرفين من السحابة. تحقق من الإنترنت وقواعد Firebase.' : 'اسم المستخدم أو كلمة السر غير صحيحة.';
           err.classList.remove('hidden');
         }
       });

@@ -183,8 +183,7 @@
       const i = PBL_CASES.findIndex(c => c.id === id);
       if (i >= 0) PBL_CASES.splice(i, 1);
       persist();
-    }
-  };
+  }
 
   $('#pblXlsx').onchange = async e => {
     const file = e.target.files[0]; if (!file) return;

@@ -3476,7 +3476,7 @@
             if (!hostState.players.some(p => p.id === pid) && adata.name) {
               addHostPlayer(adata.name, adata.handle || '', false, pid, adata.avatar || null);
             }
-            recordHostAnswer(pid, typeof adata.optIdx === 'number' ? adata.optIdx : -1);
+            recordHostAnswer(pid, typeof adata.optIdx === 'number' ? adata.optIdx : -1, adata.timeLeft);
           });
         } catch (err) { /* ignore transient network error */ }
       }, 1200);
@@ -3591,6 +3591,7 @@
         showToast('هذا الاختبار لا يحتوي على أسئلة', 'alert-circle');
         return;
       }
+      syncClock(quiz.pin);
       stopHostTimers();
       ensureAudio();
       hostState = {
@@ -3861,7 +3862,7 @@
 
       setHostStage('question');
       broadcastLive({ type: 'HOST_QUESTION', pin: hostState.quiz.pin, qIndex: hostState.qIndex, projectorMode: Boolean(hostState.projectorMode) });
-      fbUpdateHostState({ status: 'question', qIndex: hostState.qIndex, projectorMode: Boolean(hostState.projectorMode), qStartedAt: Date.now() });
+      fbUpdateHostState({ status: 'question', qIndex: hostState.qIndex, projectorMode: Boolean(hostState.projectorMode), qStartedAt: Date.now() + clockOffset });
       startFbHostAnswerPoll();
 
       // Simulate answers for demo players cleanly even for 100+ students
@@ -3900,25 +3901,28 @@
         bar.style.width = pct + '%';
         bar.className = 'timer-bar h-full rounded-full ' +
           (pct < 25 ? 'bg-rose-500' : pct < 55 ? 'bg-amber-500' : 'bg-gradient-to-l from-teal-500 to-sky-500');
-        if (hostState.timeLeft <= 0) {
+        hostState.grace = hostState.timeLeft <= 0 ? (hostState.grace || 0) + 0.2 : 0;
+        if (hostState.grace >= 3) {
+          hostState.grace = 0;
           revealHostQuestion();
         }
       }, 200);
     }
 
-    function recordHostAnswer(playerId, optIdx) {
+    function recordHostAnswer(playerId, optIdx, studentLeft) {
       if (hostState.stage !== 'question') return;
       if (hostState.answers[playerId] !== undefined) return;
       const player = hostState.players.find(p => p.id === playerId);
       if (!player) return;
       const q = hostState.quiz.questions[hostState.qIndex];
-      hostState.answers[playerId] = { optIdx, timeLeft: hostState.timeLeft };
+      const left = typeof studentLeft === 'number' ? Math.max(0, Math.min(hostState.timeTotal, studentLeft)) : hostState.timeLeft;
+      hostState.answers[playerId] = { optIdx, timeLeft: left };
 
       const answeredCount = Object.keys(hostState.answers).length;
       document.getElementById('hostAnsweredCount').textContent = answeredCount;
 
       if (optIdx === q.correctIndex) {
-        const speedFactor = 0.5 + 0.5 * (hostState.timeLeft / hostState.timeTotal);
+        const speedFactor = 0.5 + 0.5 * (left / hostState.timeTotal);
         const basePts = Number(q.points) || 1000;
         player.streak += 1;
         player.maxStreak = Math.max(player.maxStreak, player.streak);
@@ -5370,7 +5374,7 @@
         isLiveHostControlled: true
       };
 
-      await restoreLiveProgress();
+      await Promise.all([restoreLiveProgress(), syncClock(quiz.pin)]);
       if (playState.playerId !== livePlayerId) return;
 
       // Register student in Live Host (both cross-tab BroadcastChannel and Firebase)
@@ -5497,7 +5501,8 @@
       const startedAt = Date.now();
       playState.timerId = setInterval(() => {
         if (playState.answered) { stopPlayTimer(); return; }
-        const elapsed = (Date.now() - startedAt) / 1000;
+        const base = playState.isLiveHostControlled && playState.qStartedAt ? playState.qStartedAt - clockOffset : startedAt;
+        const elapsed = Math.max(0, (Date.now() - base) / 1000);
         const left = Math.max(0, playState.timeTotal - elapsed);
         const rounded = Math.ceil(left);
         if (rounded !== playState.timeLeft) {
@@ -5801,6 +5806,16 @@
           });
         } catch (e) {} finally { busy = false; }
       }, 1200);
+    }
+
+    let clockOffset = 0;
+    async function syncClock(pin) {
+      if (!getFbUrl()) return;
+      try {
+        const t0 = Date.now();
+        const server = await fbRequest(`sessions/${encodeURIComponent(pin)}/clock/${uid('c')}`, 'PUT', { '.sv': 'timestamp' });
+        if (typeof server === 'number') clockOffset = server - (t0 + Date.now()) / 2;
+      } catch (e) {}
     }
 
     function renderMyAttempts() {
@@ -10043,7 +10058,7 @@ Explanation: علامة الـ AFib هي غياب الـ P wave مع إيقاع 
           addHostPlayer(adata.name, adata.handle || '', false, pid, adata.avatar || null);
         }
         if (typeof recordHostAnswer === 'function') {
-          recordHostAnswer(pid, typeof adata.optIdx === 'number' ? adata.optIdx : -1);
+          recordHostAnswer(pid, typeof adata.optIdx === 'number' ? adata.optIdx : -1, adata.timeLeft);
         }
       }
 
@@ -10095,7 +10110,8 @@ Explanation: علامة الـ AFib هي غياب الـ P wave مع إيقاع 
         if (typeof getFbUrl !== 'function' || !getFbUrl() || typeof hostState === 'undefined' || !hostState.quiz) return;
         const now = Date.now();
         const stateSnapshot = {
-          status: (patchObj && patchObj.status !== undefined) ? patchObj.status : (hostState.stage || 'lobby'),
+          qStartedAt: (patchObj && patchObj.qStartedAt) || 0,
+        status: (patchObj && patchObj.status !== undefined) ? patchObj.status : (hostState.stage || 'lobby'),
           qIndex: (patchObj && patchObj.qIndex !== undefined) ? Number(patchObj.qIndex) : (Number(hostState.qIndex) || 0),
           projectorMode: (patchObj && patchObj.projectorMode !== undefined) ? Boolean(patchObj.projectorMode) : Boolean(hostState.projectorMode),
           updatedAt: now
@@ -10127,6 +10143,7 @@ Explanation: علامة الـ AFib هي غياب الـ P wave مع إيقاع 
           }
           const st = stObj.status;
           const qIdx = Number(stObj.qIndex) || 0;
+        if (st === 'question') playState.qStartedAt = Number(stObj.qStartedAt) || 0;
           if (stObj.projectorMode !== undefined) {
             playState.projectorMode = Boolean(stObj.projectorMode);
           }

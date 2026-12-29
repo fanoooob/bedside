@@ -3862,7 +3862,7 @@
 
       setHostStage('question');
       broadcastLive({ type: 'HOST_QUESTION', pin: hostState.quiz.pin, qIndex: hostState.qIndex, projectorMode: Boolean(hostState.projectorMode) });
-      fbUpdateHostState({ status: 'question', qIndex: hostState.qIndex, projectorMode: Boolean(hostState.projectorMode), qStartedAt: Date.now() + clockOffset });
+      fbUpdateHostState({ status: 'question', qIndex: hostState.qIndex, projectorMode: Boolean(hostState.projectorMode), qStartedAt: (hostState.qStartedAt = Date.now() + clockOffset) });
       startFbHostAnswerPoll();
 
       // Simulate answers for demo players cleanly even for 100+ students
@@ -3887,9 +3887,11 @@
         });
       }
 
+      let lastTick = Date.now();
       hostState.timerId = setInterval(() => {
+        const dt = (Date.now() - lastTick) / 1000; lastTick = Date.now();
         if (hostState.paused || hostState.stage !== 'question') return;
-        hostState.timeLeft = Math.max(0, hostState.timeLeft - 0.2);
+        hostState.timeLeft = Math.max(0, hostState.timeLeft - dt);
         const rounded = Math.ceil(hostState.timeLeft);
         const prev = Number(document.getElementById('hostTimerNumber').textContent);
         if (rounded !== prev) {
@@ -3901,7 +3903,7 @@
         bar.style.width = pct + '%';
         bar.className = 'timer-bar h-full rounded-full ' +
           (pct < 25 ? 'bg-rose-500' : pct < 55 ? 'bg-amber-500' : 'bg-gradient-to-l from-teal-500 to-sky-500');
-        hostState.grace = hostState.timeLeft <= 0 ? (hostState.grace || 0) + 0.2 : 0;
+        hostState.grace = hostState.timeLeft <= 0 ? (hostState.grace || 0) + dt : 0;
         if (hostState.grace >= 3) {
           hostState.grace = 0;
           revealHostQuestion();
@@ -5498,7 +5500,12 @@
         }).join('');
       }
 
-      const startedAt = Date.now();
+      let startedAt = Date.now();
+      if (playState.isLiveHostControlled) {
+        const key = `bedside_qstart_${playState.quiz.pin}_${playState.run || 0}_${playState.qIndex}`;
+        startedAt = safeGet(key, 0) || startedAt;
+        safeSet(key, startedAt);
+      }
       playState.timerId = setInterval(() => {
         if (playState.answered) { stopPlayTimer(); return; }
         const base = playState.isLiveHostControlled && playState.qStartedAt ? playState.qStartedAt - clockOffset : startedAt;
@@ -6643,7 +6650,7 @@
         let session = null;
         if (getFbUrl()) { try { session = await fbRequest(`sessions/${encodeURIComponent(pin)}`, 'GET'); } catch (e) {} }
         const isLive = !!session && ['lobby', 'question', 'reveal', 'leaderboard'].includes(session.status) && Date.now() - (session.updatedAt || 0) < 3 * 3600e3;
-        if (!isLive && session && session.quiz && session.quiz.type === 'assignment') found = session.quiz;
+        if (session && session.quiz && Array.isArray(session.quiz.questions) && (isLive || session.quiz.type === 'assignment')) found = session.quiz;
         if (!isLive && found.type === 'assignment') {
           err.classList.add('hidden');
           startQuiz(found, name, handle);
@@ -10110,7 +10117,7 @@ Explanation: علامة الـ AFib هي غياب الـ P wave مع إيقاع 
         if (typeof getFbUrl !== 'function' || !getFbUrl() || typeof hostState === 'undefined' || !hostState.quiz) return;
         const now = Date.now();
         const stateSnapshot = {
-          qStartedAt: (patchObj && patchObj.qStartedAt) || 0,
+          qStartedAt: (patchObj && patchObj.qStartedAt) || hostState.qStartedAt || 0,
         status: (patchObj && patchObj.status !== undefined) ? patchObj.status : (hostState.stage || 'lobby'),
           qIndex: (patchObj && patchObj.qIndex !== undefined) ? Number(patchObj.qIndex) : (Number(hostState.qIndex) || 0),
           projectorMode: (patchObj && patchObj.projectorMode !== undefined) ? Boolean(patchObj.projectorMode) : Boolean(hostState.projectorMode),

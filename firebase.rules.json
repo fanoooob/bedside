@@ -1,0 +1,14 @@
+{
+  "rules": {
+    "sessions": {
+      "$pin": {
+        ".read": true,
+        ".write": true
+      }
+    },
+    "_bedside_ping": {
+      ".read": true,
+      ".write": false
+    }
+  }
+}

@@ -86,7 +86,7 @@
       + (list.length > bad ? `<button data-act="publish" class="w-full py-3 rounded-xl bg-slate-900 text-white font-black">حفظ ${list.length - bad} حالة</button>` : '<div>لا توجد حالات مكتملة للحفظ.</div>');
   }
   function mine() {
-    $('#pblMine').innerHTML = custom.length ? '<b>حالاتك المضافة</b>' + custom.map(c => `<div class="flex justify-between border-t py-1"><span>${escapePbl(c.title)}</span><button data-del="${c.id}">🗑️</button></div>`).join('') : '';
+    $('#pblMine').innerHTML = custom.length ? '<b>حالاتك المضافة</b>' + custom.map(c => `<div class="flex justify-between border-t py-1"><span>${c.synced ? '☁️' : '📱'} ${escapePbl(c.title)}</span><button data-del="${c.id}">🗑️</button></div>`).join('') + '<button data-act="backup" class="underline mt-2">تنزيل نسخة احتياطية</button>' : '';
   }
   function refreshFilters() {
     const names = [...new Set(PBL_CASES.map(c => c.volume))].filter(v => v !== 'liver' && v !== 'gi');
@@ -100,6 +100,44 @@
     list('pblVolList', ['GI', 'Liver', ...names]);
     list('pblSecList', PBL_CASES.map(c => c.section));
   }
+  // ---- Firebase: one node per case under pblCases ----
+  const nodeKey = id => encodeURIComponent(String(id).replace(/[.#$\[\]\/]/g, '_'));
+  const safe = v => Array.isArray(v) ? v.map(safe) : typeof v === 'string' ? v.replace(/<(?=[a-zA-Z\/!])/g, '‹') : v;
+  async function upload() {
+    if (!getFbUrl() || !isTeacherAuthed) return;
+    let failed = 0;
+    for (const c of custom.filter(x => !x.synced)) {
+      try { await fbRequest('pblCases/' + nodeKey(c.id), 'PUT', { ...c, synced: true }); c.synced = true; }
+      catch (e) { failed++; }
+    }
+    safeSet(KEY, custom);
+    mine();
+    if (failed) showToast(`لم تُرفع ${failed} حالة. تحقق من الإنترنت وقاعدة pblCases`, 'alert-circle');
+  }
+  async function download() {
+    if (!getFbUrl()) return;
+    let remote;
+    try { remote = await fbRequest('pblCases', 'GET'); } catch (e) { return; }
+    Object.values(remote || {}).forEach(r => {
+      if (!r || !r.id) return;
+      const id = String(r.id).replace(/['"<>&\\]/g, '');
+      const ci = custom.findIndex(c => c.id === id), pi = PBL_CASES.findIndex(c => c.id === id);
+      if (r.deleted) {
+        if (ci >= 0) { custom.splice(ci, 1); if (pi >= 0) PBL_CASES.splice(pi, 1); }
+        return;
+      }
+      if (ci >= 0 && !custom[ci].synced) return;
+      if (ci < 0 && pi >= 0) return; // never replace a built-in case
+      const item = blank();
+      Object.entries(r).forEach(([k, v]) => item[k] = safe(v));
+      item.id = id;
+      if (ci >= 0) { custom[ci] = item; PBL_CASES[pi] = item; }
+      else { custom.push(item); PBL_CASES.push(item); }
+    });
+    safeSet(KEY, custom);
+    refreshFilters(); populatePblSections(); renderPblCases();
+  }
+
   function persist() { safeSet(KEY, custom); mine(); refreshFilters(); populatePblSections(); renderPblCases(); }
 
   d.onclick = e => {
@@ -126,10 +164,23 @@
         custom.push(item); PBL_CASES.push(item);
       });
       persist(); $('#pblPreview').innerHTML = `تم حفظ ${n} حالة. العناوين المكررة لم تُضف.`;
+      upload();
     }
-    if (b.dataset.del && confirm('حذف الحالة؟')) {
-      custom = custom.filter(c => c.id !== b.dataset.del);
-      const i = PBL_CASES.findIndex(c => c.id === b.dataset.del);
+    if (b.dataset.act === 'backup') {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(custom, null, 1)], { type: 'application/json' }));
+      a.download = 'pbl-backup.json'; a.click();
+    }
+    if (b.dataset.del && confirm('حذف الحالة من جميع الأجهزة؟')) removeCase(b.dataset.del);
+  };
+  async function removeCase(id) {
+      const found = custom.find(c => c.id === id);
+      if (found && found.synced && getFbUrl()) {
+        try { await fbRequest('pblCases/' + nodeKey(id), 'PUT', { id, deleted: true }); }
+        catch (e) { return showToast('تعذر الحذف من Firebase', 'alert-circle'); }
+      }
+      custom = custom.filter(c => c.id !== id);
+      const i = PBL_CASES.findIndex(c => c.id === id);
       if (i >= 0) PBL_CASES.splice(i, 1);
       persist();
     }
@@ -150,11 +201,75 @@
   open.type = 'button';
   open.className = 'px-4 py-2 rounded-xl bedside-grad-btn font-black text-sm';
   open.textContent = '➕ إضافة حالات PBL';
-  open.onclick = () => { mine(); d.showModal(); };
+  open.onclick = () => { mine(); d.showModal(); upload(); };
   document.getElementById('view-pbl').prepend(open);
   document.head.insertAdjacentHTML('beforeend', '<style>body:not(.is-teacher) #pblAddBtn{display:none}</style>');
   refreshFilters();
   populatePblSections();
   renderPblCases();
+  download();
   window.pblImport = { fromRows, fromText, problems };
+})();
+
+// Teacher chooses which units are free samples
+(() => {
+  const KEY = 'bedside_pbl_free_v1';
+  let free = safeGet(KEY, null) || { on: false, units: [] };
+  const original = window.isPblCaseUnlocked;
+  const name = v => window.pblVolName ? window.pblVolName(v) : v;
+  window.isPblCaseUnlocked = function (c) {
+    if (!free.on || isTeacherAuthed) return original(c);
+    if (pblAccessCfg.cases && pblAccessCfg.cases[c.id] === 'free') return true;
+    const units = free.units || [];
+    if (units.includes(c.volume) || units.includes(c.volume + '|' + c.section)) return true;
+    const cfg = (pblAccessCfg.volumes && pblAccessCfg.volumes[c.volume]) || { courseId: 'any' };
+    return studentHasCourseAccess(cfg.courseId);
+  };
+
+  const d = document.createElement('dialog');
+  d.className = 'rounded-3xl p-5 w-[94%] max-w-lg bg-white text-slate-900';
+  document.body.appendChild(d);
+  const box = (value, label, cls) => `<label class="flex gap-2 py-1 ${cls}"><input type="checkbox" value="${escapePbl(value)}" ${free.on && free.units.includes(value) ? 'checked' : ''}> ${escapePbl(label)}</label>`;
+
+  async function save(next) {
+    free = next;
+    safeSet(KEY, free);
+    renderPblCases();
+    d.close();
+    if (!getFbUrl()) return showToast('حُفظ على جهازك فقط', 'alert-circle');
+    try {
+      await fbRequest('pblFree', 'PUT', free);
+      showToast('تم حفظ العينات المجانية للطلاب', 'check-circle');
+    } catch (e) {
+      showToast('حُفظ على جهازك فقط: Firebase لم يقبل الكتابة في pblFree', 'alert-circle');
+    }
+  }
+
+  const open = document.createElement('button');
+  open.id = 'pblFreeBtn';
+  open.type = 'button';
+  open.className = 'px-4 py-2 rounded-xl border-2 border-slate-200 bg-white text-slate-900 font-black text-sm';
+  open.textContent = '🎁 العينات المجانية';
+  open.onclick = () => {
+    d.innerHTML = '<div class="font-black mb-2">اختر الوحدات المتاحة مجانًا</div><div class="max-h-[55vh] overflow-y-auto text-sm">'
+      + [...new Set(PBL_CASES.map(c => c.volume))].map(v => box(v, name(v) + ' (كل الوحدة)', 'font-black border-t mt-2')
+        + [...new Set(PBL_CASES.filter(c => c.volume === v).map(c => c.section))].filter(Boolean).map(s => box(v + '|' + s, s, 'ps-6')).join('')).join('')
+      + '</div><button data-a="save" class="w-full py-3 mt-3 rounded-xl bg-slate-900 text-white font-black">حفظ</button><button data-a="reset" class="w-full py-2 text-sm underline">الرجوع للوضع القديم</button><button data-a="close" class="w-full py-1 text-sm">إلغاء</button>';
+    d.showModal();
+  };
+  d.onclick = e => {
+    const a = e.target.dataset.a;
+    if (a === 'close') d.close();
+    if (a === 'reset') save({ on: false, units: [] });
+    if (a === 'save') save({ on: true, units: [...d.querySelectorAll('input:checked')].map(i => i.value) });
+  };
+  document.getElementById('view-pbl').prepend(open);
+  document.head.insertAdjacentHTML('beforeend', '<style>body:not(.is-teacher) #pblFreeBtn{display:none}</style>');
+
+  if (getFbUrl()) fbRequest('pblFree', 'GET').then(r => {
+    if (!r || r.error) return;
+    free = { on: !!r.on, units: r.units || [] };
+    safeSet(KEY, free);
+    renderPblCases();
+  }).catch(() => {});
 })();

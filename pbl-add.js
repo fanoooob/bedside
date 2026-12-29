@@ -7,7 +7,9 @@
   custom.forEach(c => PBL_CASES.push(c));
 
   const blank = () => ({ volume: '', section: '', title: '', history: '', exam: '', labs: '', questions: [], answers: [], noteBullets: [], free: false });
-  const volume = v => /gi|هضم/i.test(v) ? 'gi' : /liver|كبد/i.test(v) ? 'liver' : '';
+  const volume = v => { const t = String(v || '').trim(); return /^(gi|git|gastro.*|الجهاز الهضمي|هضمي)$/i.test(t) ? 'gi' : /^(liver|hepatology|الكبد|كبد)$/i.test(t) ? 'liver' : t.replace(/[<>"'&]/g, '').replace(/\s+/g, ' '); };
+  const volName = v => v === 'liver' ? 'Liver' : v === 'gi' ? 'GI' : v;
+  window.pblVolName = volName;
   const yes = v => /^(نعم|yes|true|1)$/i.test(String(v).trim());
 
   function fromRows(rows) {
@@ -48,7 +50,7 @@
 
   function problems(c) {
     const p = [];
-    if (!c.volume) p.push('التخصص (GI أو Liver)');
+    if (!c.volume) p.push('التخصص');
     if (!c.title) p.push('العنوان');
     if (!c.history) p.push('القصة');
     if (!c.questions.length) p.push('سؤال واحد على الأقل');
@@ -71,6 +73,10 @@
   const $ = s => d.querySelector(s);
   const addQa = () => $('#pblQa').insertAdjacentHTML('beforeend', '<div class="qa space-y-1"><input class="w-full border rounded-lg p-2" placeholder="السؤال"><textarea class="w-full border rounded-lg p-2" rows="2" placeholder="الإجابة"></textarea></div>');
   addQa();
+  $('[data-f="التخصص"]').setAttribute('list', 'pblVolList');
+  $('[data-f="القسم"]').setAttribute('list', 'pblSecList');
+  $('[data-f="التخصص"]').placeholder = 'اختر أو اكتب تخصصًا جديدًا';
+  $('[data-f="القسم"]').placeholder = 'اختر أو اكتب قسمًا جديدًا';
 
   function preview(list) {
     pending = list;
@@ -82,7 +88,19 @@
   function mine() {
     $('#pblMine').innerHTML = custom.length ? '<b>حالاتك المضافة</b>' + custom.map(c => `<div class="flex justify-between border-t py-1"><span>${escapePbl(c.title)}</span><button data-del="${c.id}">🗑️</button></div>`).join('') : '';
   }
-  function persist() { safeSet(KEY, custom); mine(); renderPblCases(); }
+  function refreshFilters() {
+    const names = [...new Set(PBL_CASES.map(c => c.volume))].filter(v => v !== 'liver' && v !== 'gi');
+    ['pblVolumeFilter', 'pblAdminCaseList'].forEach(id => {
+      const sel = id === 'pblVolumeFilter' ? document.getElementById(id) : document.querySelector('select:has(option[value="liver"]):not(#pblVolumeFilter)');
+      if (!sel) return;
+      sel.querySelectorAll('[data-custom]').forEach(o => o.remove());
+      names.forEach(v => { const o = new Option(v, v); o.dataset.custom = '1'; sel.add(o); });
+    });
+    const list = (id, values) => { let l = document.getElementById(id); if (!l) { l = document.createElement('datalist'); l.id = id; d.appendChild(l); } l.replaceChildren(...[...new Set(values)].filter(Boolean).map(v => new Option(v))); };
+    list('pblVolList', ['GI', 'Liver', ...names]);
+    list('pblSecList', PBL_CASES.map(c => c.section));
+  }
+  function persist() { safeSet(KEY, custom); mine(); refreshFilters(); populatePblSections(); renderPblCases(); }
 
   d.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -100,7 +118,7 @@
       pending.filter(c => !problems(c).length).forEach(c => {
         if (PBL_CASES.some(x => x.volume === c.volume && x.title === c.title)) return;
         const num = Math.max(0, ...PBL_CASES.filter(x => x.volume === c.volume).map(x => +x.num || 0)) + 1;
-        const item = { ...c, num, id: `${c.volume}-u${Date.now().toString(36)}${n++}`, volLabel: VOL[c.volume] };
+        const item = { ...c, num, id: `${c.volume}-u${Date.now().toString(36)}${n++}`, volLabel: VOL[c.volume] || c.volume };
         custom.push(item); PBL_CASES.push(item);
       });
       persist(); $('#pblPreview').innerHTML = `تم حفظ ${n} حالة. العناوين المكررة لم تُضف.`;
@@ -131,5 +149,8 @@
   open.onclick = () => { mine(); d.showModal(); };
   document.getElementById('view-pbl').prepend(open);
   document.head.insertAdjacentHTML('beforeend', '<style>body:not(.is-teacher) #pblAddBtn{display:none}</style>');
+  refreshFilters();
+  populatePblSections();
+  renderPblCases();
   window.pblImport = { fromRows, fromText, problems };
 })();

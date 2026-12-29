@@ -8204,7 +8204,7 @@ Explanation: علامة الـ AFib هي غياب الـ P wave مع إيقاع 
                class="group cursor-pointer bg-white rounded-2xl p-4 border ${done ? 'border-teal-400 ring-1 ring-teal-200' : 'border-slate-200'} hover:border-teal-500 hover:shadow-md transition flex flex-col justify-between gap-3">
             <div class="space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <span class="px-2 py-0.5 rounded-lg border text-[10px] font-extrabold font-latin ${volColor}">${c.volume === 'liver' ? 'Liver' : 'GI'} · Case ${c.num}</span>
+                <span class="px-2 py-0.5 rounded-lg border text-[10px] font-extrabold font-latin ${volColor}">${escapePbl(window.pblVolName ? pblVolName(c.volume) : c.volume)} · Case ${c.num}</span>
                 <div class="flex items-center gap-1">
                   ${done ? '<span class="px-2 py-0.5 rounded-lg bg-teal-600 text-white text-[10px] font-extrabold">تمت ✓</span>' : ''}
                   ${!unlocked ? '<span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-extrabold flex items-center gap-0.5"><i data-lucide="lock" class="w-3 h-3"></i> مشتركين</span>' : (c.free && !full ? '<span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">مجاني</span>' : '')}
@@ -8372,7 +8372,7 @@ Explanation: علامة الـ AFib هي غياب الـ P wave مع إيقاع 
       const quizObj = {
         id: 'live-' + c.id + '-' + Date.now(),
         title: `PBL Live: ${c.title}`,
-        category: c.volume === 'liver' ? 'Hepatology (PBL)' : 'Gastroenterology (PBL)',
+        category: c.volume === 'liver' ? 'Hepatology (PBL)' : c.volume === 'gi' ? 'Gastroenterology (PBL)' : `${c.volume} (PBL)`,
         type: 'quiz',
         pin: randPin,
         description: c.history,
@@ -8424,7 +8424,7 @@ Explanation: علامة الـ AFib هي غياب الـ P wave مع إيقاع 
                class="cursor-pointer bg-white rounded-2xl p-4 border border-slate-200 hover:border-sky-500 hover:shadow-md transition flex flex-col justify-between gap-3">
             <div class="space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <span class="px-2 py-0.5 rounded-lg border text-[10px] font-extrabold font-latin ${volColor}">${e.volume === 'liver' ? 'Liver' : 'GI'} · EMQ ${e.num}</span>
+                <span class="px-2 py-0.5 rounded-lg border text-[10px] font-extrabold font-latin ${volColor}">${escapePbl(window.pblVolName ? pblVolName(e.volume) : e.volume)} · EMQ ${e.num}</span>
                 ${sc ? `<span class="px-2 py-0.5 rounded-lg bg-teal-600 text-white text-[10px] font-extrabold">${sc.score}/${sc.total}</span>` : (!unlocked ? '<span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800 text-[10px] font-extrabold">🔒 مشتركين</span>' : '<span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">مجاني</span>')}
               </div>
               <h4 class="font-black text-sm text-slate-900 font-latin text-left" dir="ltr">${escapePbl(e.title)}</h4>
@@ -8743,7 +8743,7 @@ Explanation: علامة الـ AFib هي غياب الـ P wave مع إيقاع 
                class="group cursor-pointer bg-white rounded-2xl p-4 border ${done ? 'border-teal-400 ring-1 ring-teal-200' : 'border-slate-200'} hover:border-teal-500 hover:shadow-md transition flex flex-col justify-between gap-3">
             <div class="space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <span class="px-2 py-0.5 rounded-lg border text-[10px] font-extrabold font-latin ${volColor}">${c.volume === 'liver' ? 'Liver' : 'GI'} · Case ${c.num}</span>
+                <span class="px-2 py-0.5 rounded-lg border text-[10px] font-extrabold font-latin ${volColor}">${escapePbl(window.pblVolName ? pblVolName(c.volume) : c.volume)} · Case ${c.num}</span>
                 <div class="flex items-center gap-1">
                   ${done ? '<span class="px-2 py-0.5 rounded-lg bg-teal-600 text-white text-[10px] font-extrabold">تمت ✓</span>' : ''}
                   ${!unlocked ? '<span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-extrabold flex items-center gap-0.5"><i data-lucide="lock" class="w-3 h-3"></i> مشتركين</span>' : (isFreeBadge ? '<span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">مجاني</span>' : '')}
@@ -8858,7 +8858,7 @@ Explanation: علامة الـ AFib هي غياب الـ P wave مع إيقاع 
         return `
           <div class="rounded-xl border border-slate-200 p-2.5 flex items-center justify-between gap-2 bg-slate-50/50">
             <div class="min-w-0 font-latin text-left" dir="ltr">
-              <div class="text-[10px] font-extrabold text-slate-500">${c.volume === 'liver' ? 'Liver' : 'GI'} · Case ${c.num}${c.free ? ' (default free)' : ''}</div>
+              <div class="text-[10px] font-extrabold text-slate-500">${escapePbl(window.pblVolName ? pblVolName(c.volume) : c.volume)} · Case ${c.num}${c.free ? ' (default free)' : ''}</div>
               <div class="text-xs font-bold text-slate-900 truncate">${escapePbl(c.title)}</div>
             </div>
             <select onchange="setPblAdminCaseOverride('${c.id}', this.value)"
@@ -8951,7 +8951,7 @@ Explanation: علامة الـ AFib هي غياب الـ P wave مع إيقاع 
       const quizObj = {
         id: 'live-' + c.id + '-' + Date.now(),
         title: `PBL Live (${mode === 'mcq' ? 'MCQ' : 'Recall'}): ${c.title}`,
-        category: c.volume === 'liver' ? 'Hepatology (PBL)' : 'Gastroenterology (PBL)',
+        category: c.volume === 'liver' ? 'Hepatology (PBL)' : c.volume === 'gi' ? 'Gastroenterology (PBL)' : `${c.volume} (PBL)`,
         type: 'quiz',
         pin: randPin,
         description: c.history,

@@ -5974,8 +5974,8 @@
     function saveStaffAccounts() {
       safeSet(STAFF_KEY, staffAccounts);
       if (!getFbUrl()) return;
-      const warn = () => showToast('لم يُحفظ المشرف في السحابة، ولن يستطيع الدخول من جهاز آخر', 'alert-circle');
-      fbRequest('staff', 'PUT', staffAccounts).then(r => { if (r && r.error) warn(); }).catch(warn);
+      const fail = why => { safeSet('bedside_staff_dirty', true); showToast('لم تُرفع حسابات المشرفين إلى السحابة: ' + why, 'alert-circle'); };
+      fbRequest('staff', 'PUT', staffAccounts).then(r => { if (r && r.error) fail(r.error); else safeSet('bedside_staff_dirty', false); }).catch(e => fail(/40[13]/.test(e.message) ? 'قواعد Firebase ترفض الكتابة في staff' : 'تعذر الاتصال'));
     }
 
     function renderStaffTable() {
@@ -7570,13 +7570,18 @@ Explanation: علامة الـ AFib هي غياب الـ P wave مع إيقاع 
         const pw = document.getElementById('teacherPwInput').value;
         const err = document.getElementById('teacherLoginError');
         const h = await sha256Hex(pw);
-        let cloudFailed = false;
+        let cloudNote = 'لا يوجد رابط Firebase';
         if (getFbUrl()) {
           try {
             const remote = await fbRequest('staff', 'GET');
-            if (remote && remote.error) cloudFailed = true;
-            else if (Array.isArray(remote) && remote.filter(Boolean).length) { staffAccounts = remote.filter(Boolean); safeSet(STAFF_KEY, staffAccounts); }
-          } catch (ex) { cloudFailed = true; }
+            const list = remote && !remote.error ? Object.values(remote).filter(u => u && u.username) : [];
+            if (remote && remote.error) cloudNote = 'Firebase يرفض القراءة: ' + remote.error;
+            else if (!list.length) cloudNote = 'لا توجد حسابات في السحابة';
+            else {
+              cloudNote = 'حسابات السحابة: ' + list.length;
+              if (!safeGet('bedside_staff_dirty', false)) { staffAccounts = list; safeSet(STAFF_KEY, staffAccounts); }
+            }
+          } catch (ex) { cloudNote = /40[13]/.test(ex.message) ? 'قواعد Firebase ترفض قراءة staff' : 'تعذر الاتصال بـ Firebase'; }
         }
         const matched = staffAccounts.find(u => u.username.toLowerCase() === uname && (u.pwHash === h || u.pwHash === pw));
         if (matched && matched.active === false) {
@@ -7585,6 +7590,7 @@ Explanation: علامة الـ AFib هي غياب الـ P wave مع إيقاع 
           return;
         }
         if (matched) {
+          if (matched.role === 'admin') saveStaffAccounts();
           isTeacherAuthed = true;
           currentStaffRole = matched.role || 'moderator';
           currentStaffUsername = matched.username;
@@ -7601,7 +7607,8 @@ Explanation: علامة الـ AFib هي غياب الـ P wave مع إيقاع 
           switchView('library');
           showToast(`مرحباً يا ${matched.name} 🎉`);
         } else {
-          err.textContent = cloudFailed ? 'تعذر تحميل حسابات المشرفين من السحابة. تحقق من الإنترنت وقواعد Firebase.' : 'اسم المستخدم أو كلمة السر غير صحيحة.';
+          const known = staffAccounts.some(u => u.username.toLowerCase() === uname);
+          err.textContent = `${known ? 'كلمة السر غير صحيحة' : 'اسم المستخدم غير موجود'} (${cloudNote})`;
           err.classList.remove('hidden');
         }
       });
@@ -10228,5 +10235,6 @@ Explanation: علامة الـ AFib هي غياب الـ P wave مع إيقاع 
     // ===================== PATCH_V5_REALTIME_END =====================
   </script>
 
+<script src="pbl-add.js"></script>
 </body>
 </html>

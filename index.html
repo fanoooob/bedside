@@ -5747,7 +5747,15 @@
       const tally = document.createElement('div');
       tally.style.cssText = 'position:fixed;bottom:12px;right:12px;z-index:60;display:none;padding:8px 16px;border-radius:99px;background:#0D1B2A;color:#fff;font-weight:800';
       let votes = {}, voteKey = '';
-      document.body.append(bar, mute, tally);
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.textContent = '😊';
+      toggle.setAttribute('aria-label', 'التفاعلات');
+      toggle.style.cssText = 'position:fixed;bottom:12px;left:12px;z-index:61;display:none;width:48px;height:48px;border-radius:50%;background:#0D1B2A;font-size:24px';
+      let open = false;
+      toggle.onclick = () => { open = !open; bar.style.display = open ? 'flex' : 'none'; };
+      bar.style.bottom = '68px';
+      document.body.append(bar, mute, tally, toggle);
       let last = 0, muted = false, busy = false, since = Date.now();
       const seen = {};
       mute.onclick = () => { muted = !muted; mute.textContent = muted ? 'تشغيل التفاعلات' : 'إيقاف التفاعلات'; };
@@ -5755,14 +5763,19 @@
         const b = e.target.closest('button');
         if (!b || Date.now() - last < 3000) return;
         last = Date.now();
+        open = false; bar.style.display = 'none';
         bar.style.opacity = '.4'; setTimeout(() => bar.style.opacity = '1', 3000);
         fbRequest(`sessions/${encodeURIComponent(playState.quiz.pin)}/reactions/${playState.playerId}`, 'PUT', { e: REACTIONS.find(r => b.textContent.startsWith(r)), name: playState.studentName, t: last }).catch(() => {});
       };
       setInterval(async () => {
         const student = currentView === 'play' && playState.isLiveHostControlled && (playState.waitingForHost || playState.answered);
-        bar.style.display = student && getFbUrl() ? 'flex' : 'none';
+        const canReact = student && getFbUrl();
+        if (!canReact) open = false;
+        toggle.style.display = canReact ? 'block' : 'none';
+        bar.style.display = open ? 'flex' : 'none';
         const host = currentView === 'host' && hostState.quiz && getFbUrl();
         mute.style.display = host ? 'block' : 'none';
+        document.body.style.paddingBottom = canReact || host ? '76px' : '';
         tally.style.display = host ? 'block' : 'none';
         if (!host || busy) return;
         const key = hostState.quiz.pin + ':' + hostState.qIndex;

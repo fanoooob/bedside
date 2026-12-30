@@ -3,7 +3,7 @@
   const btn = document.createElement('button');
   btn.id = 'sendRankBtn';
   btn.type = 'button';
-  btn.style.cssText = 'position:fixed;bottom:12px;left:0;right:0;margin:auto;width:max-content;z-index:62;display:none;padding:12px 22px;border-radius:99px;background:linear-gradient(90deg,#7EE8A3,#42D1FF);color:#0D1B2A;font-weight:900';
+  btn.style.cssText = 'display:none;margin:0 auto 16px;padding:12px 22px;border-radius:99px;background:linear-gradient(90deg,#7EE8A3,#42D1FF);color:#0D1B2A;font-weight:900';
   const card = document.createElement('div');
   card.id = 'myRankCard';
   card.style.cssText = 'position:fixed;top:70px;left:0;right:0;margin:auto;width:min(92vw,340px);max-height:70vh;overflow:auto;z-index:65;display:none;padding:18px;border-radius:24px;background:#0D1B2A;color:#fff;text-align:center;border:2px solid #42D1FF';
@@ -37,11 +37,14 @@
       sent = false;
       fbRequest(path(hostState.quiz.pin), 'PUT', null).catch(() => {});
     }
-    btn.style.display = atBoard() && getFbUrl() ? 'block' : 'none';
+    const stage = atBoard() && document.getElementById(hostState.stage === 'podium' ? 'hostStagePodium' : 'hostStageBoard');
+    if (stage && btn.parentNode !== stage) stage.prepend(btn);
+    btn.style.display = stage ? 'block' : 'none';
     btn.textContent = sent ? 'إخفاء الترتيب' : '📊 إرسال الترتيب للطلاب';
   }
 
   btn.onclick = async () => {
+    if (!getFbUrl()) return showToast('يحتاج ربط Firebase', 'alert-circle');
     btn.disabled = true;
     try {
       await fbRequest(path(hostState.quiz.pin), 'PUT', sent ? null : build());

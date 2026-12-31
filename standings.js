@@ -15,12 +15,15 @@
 
   function build() {
     const list = [...hostState.players].sort((a, b) => b.score - a.score);
-    const teams = hostState.mode === 'team' ? getTeamRankings() : null;
+    const teams = hostState.mode === 'team' ? getTeamRankings().filter(x => x.members) : null;
     const t = Date.now(), out = {};
     list.forEach((p, i) => {
       const team = teams ? teams.findIndex(x => x.id === p.teamId) + 1 : 0;
       out[p.id] = { t, rank: i + 1, total: list.length, score: p.score, up: before[p.id] ? before[p.id] - (i + 1) : 0,
-        gap: i ? list[i - 1].score - p.score : 0, streak: p.streak || 0, team, final: hostState.stage === 'podium' };
+        gap: i ? list[i - 1].score - p.score : 0,
+        top: list.slice(0, 5).map(x => ({ n: x.name, s: x.score })),
+        teams: teams ? teams.filter(x => x.members).map(x => ({ n: `${x.emoji} ${x.name}`, s: x.score })) : null,
+        inTeam: teams ? list.filter(x => x.teamId === p.teamId).indexOf(p) + 1 : 0, teamSize: teams ? list.filter(x => x.teamId === p.teamId).length : 0, streak: p.streak || 0, team, final: hostState.stage === 'podium' };
     });
     return out;
   }
@@ -63,7 +66,8 @@
       <div style="font-size:24px;font-weight:900;color:#42D1FF;margin:8px 0">${Number(r.score).toLocaleString()} نقطة</div>
       ${move ? `<div>${move}</div>` : ''}${r.streak >= 3 ? `<div>${+r.streak} إجابات صحيحة متتالية ⚡</div>` : ''}
       ${r.gap > 0 ? `<div style="font-size:13px">باقي ${+r.gap} نقطة للمركز القدامك</div>` : ''}
-      ${r.team ? `<div>ترتيب فريقك: ${+r.team}</div>` : ''}
+      ${r.team ? `<div>ترتيب فريقك: ${+r.team} • ترتيبك داخله: ${+r.inTeam} من ${+r.teamSize}</div>` : ''}
+      ${[['ترتيب الفرق (متوسط النقاط)', r.teams], ['أول 5', r.top]].map(([h, l]) => l && l.length ? `<div style="margin-top:10px;text-align:start;font-size:13px"><b>${h}</b>${l.map((x, i) => `<div style="display:flex;justify-content:space-between"><span>${i + 1}. ${escapePbl(x.n)}</span><span>${+x.s}</span></div>`).join('')}</div>` : '').join('')}
       ${answered ? `<div style="font-size:13px">أجبت صح ${+playState.correctCount} من ${answered}</div>` : ''}
       ${r.final ? '<button data-save style="margin-top:12px;padding:10px 18px;border-radius:14px;background:#7EE8A3;color:#0D1B2A;font-weight:900">تحميل بطاقة النتيجة</button>' : ''}`;
   }

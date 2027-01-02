@@ -1,0 +1,39 @@
+body > header, header.sticky, #navBrandBtn ~ * { }
+header{background:#04152a!important;border-color:#ffffff14!important}
+header nav button:not(.active):not([aria-current]){color:#c5d2e4}
+header nav{background:transparent!important;border:0!important}
+#brandLogoNav{width:60px!important;height:60px!important}
+#brandNameNav{font-size:24px!important;letter-spacing:3px;color:#fff!important}
+#brandSubNav{background:linear-gradient(90deg,#7EE8A3,#42D1FF);-webkit-background-clip:text;color:transparent!important;letter-spacing:2.5px;font-weight:800;white-space:nowrap}
+.bsa-hbtn{padding:8px 14px;border-radius:10px;border:1px solid #ffffff44;color:#fff;font-weight:800;font-size:13px;white-space:nowrap}
+body.is-teacher #bsaLogin{display:none}
+body:not(.is-teacher) header :is([data-view="host"],[data-view="create"],[data-view="results"],[data-view="admins"]),body:not(.is-teacher) #mobileNav :is([data-view="host"],[data-view="create"],[data-view="results"],[data-view="admins"]){display:none!important}
+.bsa-hero{background:radial-gradient(circle at 15% 20%,#12365e,#04152a 60%)!important;padding-block:3rem!important}
+.bsa-hero h1{font-size:clamp(28px,4.4vw,44px)!important}
+.bsa-hero :is(.bs-lockup,h1~p:not(.bsa-sub)){display:none!important}
+.bsa-sub{color:#b9c7da;font-size:18px}
+.bsa-cta{display:flex;flex-wrap:wrap;gap:12px}
+.bsa-cta button{padding:12px 22px;border-radius:11px;font-weight:800;border:1px solid #ffffff55}
+.bsa-cta button:first-child{background:linear-gradient(90deg,#7EE8A3,#42D1FF);color:#0D1B2A;border:0}
+.bsa-join{background:#fff;color:#0D1B2A;border-radius:20px;padding:24px;width:100%;max-width:420px;box-shadow:0 20px 50px #0006}
+.bsa-join b{display:block;font-size:22px}.bsa-join small{color:#6b7a8f;font-size:15px}
+.bsa-join form{flex-direction:column;max-width:none;margin-top:14px}
+.bsa-join input{border:2px solid #d5dce6;flex:none!important;width:100%}
+.bsa-join button{background:#1E3A8A!important;color:#fff!important;padding:13px}
+body:not(.is-teacher) .bsa-hero div.grid:has(#statQuizzesCount){display:none}
+.bsa-services{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.bsa-services button{background:#fff;color:#0D1B2A;border:1px solid #e5e9f0;border-radius:16px;padding:20px;text-align:start;box-shadow:0 4px 14px #0d1b2a0d}
+.bsa-services :is(svg,i){width:30px;height:30px;color:#1596cc;display:block;margin-bottom:10px}
+.bsa-services b{display:block;font-size:19px}.bsa-services small{font-size:15px;color:#6b7a8f}
+.bsa-services ~ div.grid:has([data-lucide="shield-check"],.lucide-shield-check){display:none}
+.dark .bsa-services button{background:#0f2744;color:#fff;border-color:#ffffff1c}
+#bsaNav{display:none}
+@media(max-width:700px){
+  .bsa-services{grid-template-columns:1fr 1fr;gap:10px}
+  .bsa-services button{padding:14px}
+  #bsaNav{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;bottom:0;left:0;right:0;z-index:50;background:#fff;border-top:1px solid #e5e9f0;padding:6px 0 calc(8px + env(safe-area-inset-bottom))}
+  #bsaNav button{display:flex;flex-direction:column;align-items:center;font-size:12px;font-weight:700;color:#1E3A8A}
+  #bsaNav.off{display:none}
+  body:has(#bsaNav:not(.off)){padding-bottom:70px}
+  #brandLogoNav{width:46px!important;height:46px!important}#brandNameNav{font-size:18px!important}#brandSubNav{font-size:8px!important;letter-spacing:1.5px}
+}
